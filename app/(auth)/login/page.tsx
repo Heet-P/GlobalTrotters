@@ -7,28 +7,26 @@ export const metadata = {
 
 export default function LoginPage() {
   return (
-    <div className="min-h-screen bg-white">
-      {/* Orange Header */}
-      <div className="bg-gradient-to-r from-orange-400 to-orange-500 px-8 py-6">
-        <div className="flex items-center justify-between max-w-7xl mx-auto">
-          <h1 className="text-white text-3xl font-bold">
-            <span className="text-blue-600">Globe</span>Trotter
-          </h1>
-          <Link 
-            href="/signup" 
-            className="text-white/90 hover:text-white text-lg font-medium"
-          >
-            New to GlobeTrotter? Signup
-          </Link>
-        </div>
-      </div>
-
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100">
       {/* Main Content */}
       <div className="flex items-start justify-between max-w-7xl mx-auto px-8 py-16">
         {/* Left Side - Form */}
         <div className="w-1/2 max-w-md">
-          <h2 className="text-6xl font-bold text-teal-500 mb-16">Login</h2>
-          <AuthForm mode="login" />
+          <div className="bg-white rounded-xl shadow-lg p-8">
+            <h2 className="text-4xl font-bold text-gray-800 mb-8">Welcome Back</h2>
+            <p className="text-gray-600 mb-8">Sign in to your GlobalTrotters account</p>
+            <AuthForm mode="login" />
+            
+            {/* Sign Up Link */}
+            <div className="mt-6 text-center">
+              <p className="text-gray-600">
+                Don't have an account?{" "}
+                <Link href="/signup" className="text-blue-600 hover:text-blue-700 font-medium transition-colors">
+                  Sign up
+                </Link>
+              </p>
+            </div>
+          </div>
         </div>
 
         {/* Right Side - Globe Logo */}

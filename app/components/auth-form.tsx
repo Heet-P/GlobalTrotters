@@ -7,7 +7,6 @@ import { useActionState } from "react";
 import { loginAction, signupAction, type ActionResult } from "../(auth)/actions";
 
 const loginSchema = z.object({
-  username: z.string().min(1, "Username is required"),
   email: z.string().email(),
   password: z.string().min(6),
 });
@@ -26,18 +25,13 @@ function LoginForm() {
     (s, fd) => loginAction(s, fd),
     null
   );
-  const form = useForm<LoginValues>({ resolver: zodResolver(loginSchema), defaultValues: { username: "", email: "", password: "" } });
+  const form = useForm<LoginValues>({ 
+    resolver: zodResolver(loginSchema), 
+    defaultValues: { email: "", password: "" } 
+  });
+  
   return (
     <form action={formAction} className="space-y-6">
-      <div className="space-y-2">
-        <input 
-          type="text" 
-          className="w-full rounded-xl bg-black-100 border-0 px-6 py-4 text-lg placeholder-gray-500 focus:ring-2 focus:ring-teal-500 focus:bg-black transition-all" 
-          placeholder="Username" 
-          {...form.register("username")} 
-        />
-        <p className="text-xs text-red-600">{form.formState.errors.username?.message}</p>
-      </div>
       <div className="space-y-2">
         <input 
           type="email" 
@@ -82,7 +76,11 @@ function SignupForm() {
     (s, fd) => signupAction(s, fd),
     null
   );
-  const form = useForm<SignupValues>({ resolver: zodResolver(signupSchema), defaultValues: { name: "", email: "", password: "" } });
+  const form = useForm<SignupValues>({ 
+    resolver: zodResolver(signupSchema), 
+    defaultValues: { name: "", email: "", password: "" } 
+  });
+  
   return (
     <form action={formAction} className="space-y-4">
       <div className="space-y-2">
