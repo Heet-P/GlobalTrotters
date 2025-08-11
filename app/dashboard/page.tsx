@@ -19,7 +19,13 @@ export default async function DashboardPage() {
         <form action={signOutAction}>
           <button className="inline-flex h-10 items-center justify-center rounded-md bg-black px-4 text-white hover:opacity-90">Sign out</button>
         </form>
+        <a
+          href="/itinerary"
+          className="inline-flex h-10 items-center justify-center rounded-md bg-blue-600 px-4 text-white hover:opacity-90 mt-4"
+        >
+          Go to Create Itinerary
+        </a>
       </div>
-    </div>
+    </div>    
   );
 }
