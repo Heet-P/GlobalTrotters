@@ -32,7 +32,7 @@ function LoginForm() {
       <div className="space-y-2">
         <input 
           type="text" 
-          className="w-full rounded-xl bg-gray-100 border-0 px-6 py-4 text-lg placeholder-gray-500 focus:ring-2 focus:ring-teal-500 focus:bg-white transition-all" 
+          className="w-full rounded-xl bg-black-100 border-0 px-6 py-4 text-lg placeholder-gray-500 focus:ring-2 focus:ring-teal-500 focus:bg-black transition-all" 
           placeholder="Username" 
           {...form.register("username")} 
         />
@@ -41,7 +41,7 @@ function LoginForm() {
       <div className="space-y-2">
         <input 
           type="email" 
-          className="w-full rounded-xl bg-gray-100 border-0 px-6 py-4 text-lg placeholder-gray-500 focus:ring-2 focus:ring-teal-500 focus:bg-white transition-all" 
+          className="w-full rounded-xl bg-black-100 border-0 px-6 py-4 text-lg placeholder-gray-500 focus:ring-2 focus:ring-teal-500 focus:bg-black transition-all" 
           placeholder="Email" 
           {...form.register("email")} 
         />
@@ -50,7 +50,7 @@ function LoginForm() {
       <div className="space-y-2">
         <input 
           type="password" 
-          className="w-full rounded-xl bg-gray-100 border-0 px-6 py-4 text-lg placeholder-gray-500 focus:ring-2 focus:ring-teal-500 focus:bg-white transition-all" 
+          className="w-full rounded-xl bg-black-100 border-0 px-6 py-4 text-lg placeholder-gray-500 focus:ring-2 focus:ring-teal-500 focus:bg-black transition-all" 
           placeholder="Password" 
           {...form.register("password")} 
         />

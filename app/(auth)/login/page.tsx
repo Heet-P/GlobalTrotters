@@ -35,7 +35,7 @@ export default function LoginPage() {
         <div className="w-1/2 flex justify-center items-center">
           <div className="flex items-center justify-center">
             <img 
-              src="public/GlobeTrotter-5.png" 
+              src="/GlobeTrotter.png" 
               alt="GlobeTrotter 3D Globe with Airplane and Location Pins" 
               className="w-96 h-96 object-contain drop-shadow-2xl"
             />
