@@ -3,9 +3,19 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export default async function ItineraryBuilderPage() {
   const supabase = createSupabaseServerClient();
+
+  // Get the current user
+  const { data: { user }, error: userError } = await supabase.auth.getUser();
+  if (userError || !user) {
+    // Optionally redirect or show an error
+    return <main className="p-8 max-w-2xl mx-auto">Please log in to view your itineraries.</main>;
+  }
+
+  // Fetch only this user's itineraries
   const { data: itineraries, error } = await supabase
     .from("itinerary")
     .select("*")
+    .eq("user_id", user.id) // <-- This line filters by user
     .order("start_date", { ascending: true });
 
   return (

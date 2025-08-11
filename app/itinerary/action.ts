@@ -10,8 +10,15 @@ export async function createItinerary(formData: FormData) {
 
   const supabase = createSupabaseServerClient();
 
+  // Get the current user
+  const { data: { user }, error: userError } = await supabase.auth.getUser();
+  if (userError || !user) {
+    return { success: false, message: "User not authenticated" };
+  }
+
+  // Insert itinerary with user_id
   const { error } = await supabase.from("itinerary").insert([
-    { title, description, start_date: startDate, end_date: endDate }
+    { title, description, start_date: startDate, end_date: endDate, user_id: user.id }
   ]);
 
   if (error) {
