@@ -1,85 +1,203 @@
-import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { notFound } from "next/navigation";
-import dayjs from "dayjs";
-import isSameOrBefore from "dayjs/plugin/isSameOrBefore";
-import AddActivitySection from "./AddActivitySection";
+"use client";
+import { useEffect, useState } from "react";
+import { createSupabaseClient } from "@/lib/supabase/client";
 import Link from "next/link";
-dayjs.extend(isSameOrBefore);
+import dayjs from "dayjs";
+import { useRouter } from "next/navigation";
 
-export default async function ItineraryDetailPage({ params }: { params: { id: string } }) {
-  const supabase = createSupabaseServerClient();
-  const { data: itinerary } = await supabase
-    .from("itinerary")
-    .select("*")
-    .eq("id", params.id)
-    .single();
-  if (!itinerary) return notFound();
+export default function ItineraryList() {
+  const [user, setUser] = useState<any>(null);
+  const [itineraries, setItineraries] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [authLoading, setAuthLoading] = useState(true);
+  const router = useRouter();
+  const supabase = createSupabaseClient();
 
-  // Generate days array
-  const days: string[] = [];
-  let current = dayjs(itinerary.start_date);
-  const end = dayjs(itinerary.end_date);
-  while (current.isSameOrBefore(end)) {
-    days.push(current.format("YYYY-MM-DD"));
-    current = current.add(1, "day");
+  useEffect(() => {
+    // Check authentication with timeout
+    const checkAuth = async () => {
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) {
+          router.push('/login');
+          return;
+        }
+        setUser(user);
+      } catch (error) {
+        console.error('Auth error:', error);
+        router.push('/login');
+      } finally {
+        setAuthLoading(false);
+      }
+    };
+
+    checkAuth();
+  }, [supabase.auth, router]);
+
+  useEffect(() => {
+    if (!user || authLoading) return;
+
+    // Fetch initial data with timeout
+    const fetchData = async () => {
+      setLoading(true);
+      
+      try {
+        const { data: userItineraries } = await supabase
+          .from("itinerary")
+          .select("*")
+          .eq("user_id", user.id)
+          .order("created_at", { ascending: false });
+        setItineraries(userItineraries || []);
+      } catch (error) {
+        console.error('Data fetch error:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchData();
+
+    // Set up real-time subscription with error handling
+    const setupSubscription = async () => {
+      try {
+        const itinerariesSubscription = supabase
+          .channel('user_itineraries_list_changes')
+          .on('postgres_changes', 
+            { 
+              event: '*', 
+              schema: 'public', 
+              table: 'itinerary',
+              filter: `user_id=eq.${user.id}`
+            },
+            (payload) => {
+              if (payload.eventType === 'INSERT') {
+                setItineraries(prev => [payload.new, ...prev]);
+              } else if (payload.eventType === 'DELETE') {
+                setItineraries(prev => prev.filter(trip => trip.id !== payload.old.id));
+              } else if (payload.eventType === 'UPDATE') {
+                setItineraries(prev => prev.map(trip => 
+                  trip.id === payload.new.id ? payload.new : trip
+                ));
+              }
+            }
+          )
+          .subscribe();
+
+        return () => {
+          itinerariesSubscription.unsubscribe();
+        };
+      } catch (error) {
+        console.error('Subscription error:', error);
+      }
+    };
+
+    setupSubscription();
+  }, [user, authLoading, supabase]);
+
+  // Show loading only for initial auth check
+  if (authLoading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center">
+        <div className="text-center">
+          <div className="w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+          <p className="text-gray-600">Checking authentication...</p>
+        </div>
+      </div>
+    );
   }
 
-  // Fetch activities for this itinerary
-  const { data: activities } = await supabase
-    .from("activities")
-    .select("*")
-    .eq("itinerary_id", itinerary.id);
+  // Show skeleton loading for data fetch
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+          {/* Header Skeleton */}
+          <div className="bg-white rounded-xl shadow-lg p-8 mb-8 animate-pulse">
+            <div className="h-8 bg-gray-200 rounded w-64 mb-4"></div>
+            <div className="h-4 bg-gray-200 rounded w-32"></div>
+          </div>
 
-  // Group activities by day
-  const activitiesByDay: Record<string, any[]> = days.reduce((acc, day) => {
-    acc[day] = activities?.filter((a: any) => a.date === day) || [];
-    return acc;
-  }, {} as Record<string, any[]>);
-
-  // Calculate total trip cost
-  const totalTripCost = activities?.reduce((sum, activity) => sum + Number(activity.cost), 0) || 0;
+          {/* Grid Skeleton */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {[1, 2, 3, 4, 5, 6].map((i) => (
+              <div key={i} className="bg-white rounded-xl shadow-lg p-6 animate-pulse">
+                <div className="h-6 bg-gray-200 rounded w-3/4 mb-4"></div>
+                <div className="space-y-2">
+                  <div className="h-4 bg-gray-200 rounded w-1/2"></div>
+                  <div className="h-4 bg-gray-200 rounded w-2/3"></div>
+                  <div className="h-4 bg-gray-200 rounded w-1/3"></div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100">
-      <div className="max-w-4xl mx-auto p-6">
-        {/* Back Button */}
-        <div className="mb-6">
-          <Link 
-            href="/itinerary" 
-            className="inline-flex items-center space-x-2 text-blue-600 hover:text-blue-700 font-medium transition-colors"
-          >
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-            </svg>
-            <span>Back to My Itineraries</span>
-          </Link>
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        {/* Real-time Status */}
+        <div className="bg-green-50 border border-green-200 rounded-lg p-4 mb-6">
+          <div className="flex items-center">
+            <div className="w-3 h-3 bg-green-500 rounded-full mr-3 animate-pulse"></div>
+            <span className="text-green-800 font-medium">Real-time updates enabled</span>
+          </div>
         </div>
 
         {/* Header */}
-        <div className="bg-white rounded-xl shadow-lg p-6 mb-8">
-          <div className="flex items-center justify-between mb-4">
+        <div className="bg-white rounded-xl shadow-lg p-8 mb-8">
+          <div className="flex items-center justify-between mb-6">
             <div>
-              <h1 className="text-3xl font-bold text-gray-800">{itinerary.title}</h1>
-              <p className="text-gray-600 mt-1">
-                {dayjs(itinerary.start_date).format("MMM DD")} - {dayjs(itinerary.end_date).format("MMM DD, YYYY")}
-              </p>
+              <h1 className="text-3xl font-bold text-gray-800 mb-2">Your Itineraries</h1>
+              <p className="text-gray-600">Total Trips: {itineraries.length}</p>
             </div>
-            <div className="text-right">
-              <div className="text-sm text-gray-500 mb-1">Total Trip Cost</div>
-              <div className="text-3xl font-bold text-blue-600">₹{totalTripCost.toLocaleString()}</div>
-            </div>
+            <Link
+              href="/dashboard"
+              className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+            >
+              Back to Dashboard
+            </Link>
           </div>
-          {itinerary.description && (
-            <p className="text-gray-600 text-lg">{itinerary.description}</p>
-          )}
         </div>
 
-        {/* Itinerary Content */}
-        <AddActivitySection
-          itinerary={itinerary}
-          days={days}
-          activitiesByDay={activitiesByDay}
-        />
+        {/* Itineraries Grid */}
+        {itineraries.length === 0 ? (
+          <div className="bg-white rounded-xl shadow-lg p-12 text-center">
+            <div className="text-6xl mb-4">✈️</div>
+            <h3 className="text-xl font-semibold text-gray-800 mb-2">No trips planned yet</h3>
+            <p className="text-gray-600 mb-6">Start your journey by creating your first itinerary!</p>
+            <Link
+              href="/itinerary"
+              className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+            >
+              Plan Your First Trip
+            </Link>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {itineraries.map((itinerary) => (
+              <Link
+                key={itinerary.id}
+                href={`/itinerary/${itinerary.id}`}
+                className="bg-white rounded-xl shadow-lg p-6 hover:shadow-xl transition-shadow"
+              >
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="text-lg font-semibold text-gray-800">{itinerary.title}</h3>
+                  <span className="text-sm text-gray-500">
+                    {dayjs(itinerary.created_at).format("MMM DD")}
+                  </span>
+                </div>
+                <div className="space-y-2 text-sm text-gray-600">
+                  <div>📍 {itinerary.destination}</div>
+                  <div>📅 {dayjs(itinerary.start_date).format("MMM DD")} - {dayjs(itinerary.end_date).format("MMM DD, YYYY")}</div>
+                  <div>👥 {itinerary.travelers} travelers</div>
+                </div>
+              </Link>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

@@ -1,6 +1,20 @@
 import Link from "next/link";
 
 export default function Home() {
+  // Sample trip images - you can replace these with your actual images
+  const tripImages = [
+    { src: "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=400&h=300&fit=crop", alt: "Mountain Adventure" },
+    { src: "https://images.unsplash.com/photo-1469474968028-56623f02e42e?w=400&h=300&fit=crop", alt: "Beach Paradise" },
+    { src: "https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=400&h=300&fit=crop", alt: "Forest Trek" },
+    { src: "https://images.unsplash.com/photo-1501785888041-af3ef285b470?w=400&h=300&fit=crop", alt: "City Exploration" },
+    { src: "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=400&h=300&fit=crop", alt: "Desert Safari" },
+    { src: "https://images.unsplash.com/photo-1469474968028-56623f02e42e?w=400&h=300&fit=crop", alt: "Island Getaway" },
+    { src: "https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=400&h=300&fit=crop", alt: "Mountain Climbing" },
+    { src: "https://images.unsplash.com/photo-1501785888041-af3ef285b470?w=400&h=300&fit=crop", alt: "Urban Adventure" },
+    { src: "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=400&h=300&fit=crop", alt: "Wildlife Safari" },
+    { src: "https://images.unsplash.com/photo-1469474968028-56623f02e42e?w=400&h=300&fit=crop", alt: "Tropical Paradise" },
+  ];
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
@@ -60,6 +74,39 @@ export default function Home() {
             >
               Explore Now
             </Link>
+          </div>
+        </div>
+
+        {/* Infinity Scroller */}
+        <div className="mb-12">
+          <h2 className="text-2xl font-semibold text-gray-800 mb-6 text-center">Inspiring Destinations</h2>
+          <div className="relative overflow-hidden">
+            <div className="flex animate-scroll">
+              {/* First set of images */}
+              {tripImages.map((image, index) => (
+                <div key={index} className="flex-shrink-0 mx-2">
+                  <div className="w-80 h-48 rounded-lg overflow-hidden shadow-lg hover:shadow-xl transition-shadow">
+                    <img 
+                      src={image.src} 
+                      alt={image.alt}
+                      className="w-full h-full object-cover hover:scale-105 transition-transform duration-300"
+                    />
+                  </div>
+                </div>
+              ))}
+              {/* Duplicate set for seamless loop */}
+              {tripImages.map((image, index) => (
+                <div key={`duplicate-${index}`} className="flex-shrink-0 mx-2">
+                  <div className="w-80 h-48 rounded-lg overflow-hidden shadow-lg hover:shadow-xl transition-shadow">
+                    <img 
+                      src={image.src} 
+                      alt={image.alt}
+                      className="w-full h-full object-cover hover:scale-105 transition-transform duration-300"
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
 

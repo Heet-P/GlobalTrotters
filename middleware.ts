@@ -21,12 +21,33 @@ export async function middleware(req: NextRequest) {
 
   // This will refresh the session if expired - required for Server Components
   await supabase.auth.getSession();
+
+  // Check if accessing admin routes
+  if (req.nextUrl.pathname.startsWith('/admin')) {
+    const { data: { user } } = await supabase.auth.getUser();
+    
+    if (!user) {
+      return NextResponse.redirect(new URL('/login', req.url));
+    }
+
+    // Check if user is admin
+    const { data: userData } = await supabase
+      .from('users')
+      .select('role')
+      .eq('id', user.id)
+      .single();
+
+    if (userData?.role !== 'admin') {
+      return NextResponse.redirect(new URL('/dashboard', req.url));
+    }
+  }
+
   return res;
 }
 
 export const config = {
   matcher: [
-  // Refresh auth on most routes; exclude common static assets
-  "/((?!_next/static|_next/image|favicon.ico|images/|.*\\.png|.*\\.jpg|.*\\.jpeg|.*\\.gif|.*\\.svg).*)",
+    // Refresh auth on most routes; exclude common static assets
+    "/((?!_next/static|_next/image|favicon.ico|images/|.*\\.png|.*\\.jpg|.*\\.jpeg|.*\\.gif|.*\\.svg).*)",
   ],
 };

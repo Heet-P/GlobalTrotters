@@ -3,8 +3,10 @@ import { useState, useEffect } from "react";
 import { createSupabaseClient } from "@/lib/supabase/client";
 import Image from "next/image";
 import Link from "next/link";
+
 export default function Navbar() {
   const [user, setUser] = useState<any>(null);
+  const [userRole, setUserRole] = useState<string | null>(null);
   const [showDropdown, setShowDropdown] = useState(false);
   const supabase = createSupabaseClient();
 
@@ -13,13 +15,34 @@ export default function Navbar() {
     const getUser = async () => {
       const { data: { user } } = await supabase.auth.getUser();
       setUser(user);
+      
+      // Get user role if user exists
+      if (user) {
+        const { data: userData } = await supabase
+          .from('users')
+          .select('role')
+          .eq('id', user.id)
+          .single();
+        setUserRole(userData?.role || 'user');
+      }
     };
 
     getUser();
 
     // Listen for auth changes
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
       setUser(session?.user ?? null);
+      
+      if (session?.user) {
+        const { data: userData } = await supabase
+          .from('users')
+          .select('role')
+          .eq('id', session.user.id)
+          .single();
+        setUserRole(userData?.role || 'user');
+      } else {
+        setUserRole(null);
+      }
     });
 
     return () => subscription.unsubscribe();
@@ -101,6 +124,15 @@ export default function Navbar() {
                     >
                       My Itineraries
                     </Link>
+                    {userRole === 'admin' && (
+                      <Link
+                        href="/admin"
+                        className="block px-4 py-2 text-sm text-purple-700 hover:bg-purple-50 font-medium"
+                        onClick={() => setShowDropdown(false)}
+                      >
+                        Admin Dashboard
+                      </Link>
+                    )}
                     <hr className="my-1" />
                     <button
                       onClick={handleSignOut}

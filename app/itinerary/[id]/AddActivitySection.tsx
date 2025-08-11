@@ -1,138 +1,134 @@
 "use client";
-import { useState } from "react";
-import AddActivityForm from "./AddActivityForm";
+import { useState, useEffect } from "react";
+import { createSupabaseClient } from "@/lib/supabase/client";
 import dayjs from "dayjs";
+import AddActivityForm from "./AddActivityForm";
 
-type Activity = {
+interface Activity {
   id: string;
-  activity_name: string;
+  name: string;
   cost: number;
-  date: string;
-};
+  day: string;
+  itinerary_id: string;
+}
 
-type Itinerary = {
+interface Itinerary {
   id: string;
   title: string;
-  description: string;
+  destination: string;
   start_date: string;
   end_date: string;
-};
+  travelers: number;
+}
 
-type AddActivitySectionProps = {
+interface AddActivitySectionProps {
   itinerary: Itinerary;
   days: string[];
   activitiesByDay: Record<string, Activity[]>;
-};
+}
 
-export default function AddActivitySection({
-  itinerary,
-  days,
-  activitiesByDay,
+export default function AddActivitySection({ 
+  itinerary, 
+  days, 
+  activitiesByDay: initialActivitiesByDay 
 }: AddActivitySectionProps) {
+  const [selectedDay, setSelectedDay] = useState(days[0] || "");
   const [showFormForDay, setShowFormForDay] = useState<string | null>(null);
-  const [selectedDay, setSelectedDay] = useState<string>(days[0] || "");
+  const [activitiesByDay, setActivitiesByDay] = useState(initialActivitiesByDay);
+  const supabase = createSupabaseClient();
 
-  // Get activities for selected day
-  const dayActivities = activitiesByDay[selectedDay] || [];
-  const totalDayCost = dayActivities.reduce((sum, activity) => sum + Number(activity.cost), 0);
+  useEffect(() => {
+    // Set up real-time subscription for activities in this itinerary
+    const activitiesSubscription = supabase
+      .channel(`itinerary_${itinerary.id}_activities`)
+      .on('postgres_changes', 
+        { 
+          event: '*', 
+          schema: 'public', 
+          table: 'activities',
+          filter: `itinerary_id=eq.${itinerary.id}`
+        },
+        (payload) => {
+          console.log('Activity change:', payload);
+          if (payload.eventType === 'INSERT') {
+            const newActivity = payload.new as Activity;
+            setActivitiesByDay(prev => ({
+              ...prev,
+              [newActivity.day]: [...(prev[newActivity.day] || []), newActivity]
+            }));
+          } else if (payload.eventType === 'DELETE') {
+            const deletedActivity = payload.old as Activity;
+            setActivitiesByDay(prev => ({
+              ...prev,
+              [deletedActivity.day]: (prev[deletedActivity.day] || []).filter(
+                activity => activity.id !== deletedActivity.id
+              )
+            }));
+          } else if (payload.eventType === 'UPDATE') {
+            const updatedActivity = payload.new as Activity;
+            setActivitiesByDay(prev => ({
+              ...prev,
+              [updatedActivity.day]: (prev[updatedActivity.day] || []).map(
+                activity => activity.id === updatedActivity.id ? updatedActivity : activity
+              )
+            }));
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      activitiesSubscription.unsubscribe();
+    };
+  }, [itinerary.id, supabase]);
+
+  const currentActivities = activitiesByDay[selectedDay] || [];
+  const totalDayCost = currentActivities.reduce((sum, activity) => 
+    sum + Number(activity.cost || 0), 0
+  );
 
   return (
-    <div className="space-y-6">
+    <div className="bg-white rounded-xl shadow-lg p-8">
+      {/* Real-time Status */}
+      <div className="bg-green-50 border border-green-200 rounded-lg p-4 mb-6">
+        <div className="flex items-center">
+          <div className="w-3 h-3 bg-green-500 rounded-full mr-3 animate-pulse"></div>
+          <span className="text-green-800 font-medium">Real-time updates enabled</span>
+        </div>
+      </div>
+
       {/* Day Selector */}
-      <div className="bg-white rounded-xl shadow-lg p-6">
+      <div className="mb-6">
         <div className="flex items-center justify-between mb-4">
-          <h2 className="text-xl font-semibold text-gray-800">Select Day</h2>
-          <div className="text-right">
-            <div className="text-sm text-gray-500">Day Cost</div>
-            <div className="text-lg font-bold text-blue-600">₹{totalDayCost.toLocaleString()}</div>
-          </div>
-        </div>
-        
-        <select
-          value={selectedDay}
-          onChange={(e) => setSelectedDay(e.target.value)}
-          className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-gray-900 bg-white"
-        >
-          {days.map((day: string) => (
-            <option key={day} value={day}>
-              {dayjs(day).format("dddd, MMMM DD, YYYY")}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      {/* Selected Day Content */}
-      <div className="bg-white rounded-xl shadow-lg overflow-hidden">
-        {/* Day Header */}
-        <div className="bg-gradient-to-r from-blue-600 to-indigo-600 px-6 py-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-xl font-semibold text-white">
-                {dayjs(selectedDay).format("dddd, MMMM DD")}
-              </h2>
-              <p className="text-blue-100 text-sm">
-                {dayjs(selectedDay).format("YYYY-MM-DD")}
-              </p>
-            </div>
-            <div className="text-right">
-              <div className="text-white text-sm">Total Spent</div>
-              <div className="text-white font-bold text-lg">₹{totalDayCost.toLocaleString()}</div>
-            </div>
-          </div>
-        </div>
-
-        {/* Activities List */}
-        <div className="p-6">
-          {dayActivities.length > 0 ? (
-            <div className="space-y-3 mb-4">
-              {dayActivities.map((activity: Activity) => (
-                <div key={activity.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
-                  <div className="flex items-center space-x-3">
-                    <div className="w-2 h-2 bg-green-500 rounded-full"></div>
-                    <span className="font-medium text-gray-800">{activity.activity_name}</span>
-                  </div>
-                  <span className="font-semibold text-gray-700">₹{Number(activity.cost).toLocaleString()}</span>
-                </div>
+          <h2 className="text-xl font-semibold text-gray-800">Activities</h2>
+          <div className="flex items-center space-x-2">
+            <select
+              value={selectedDay}
+              onChange={(e) => setSelectedDay(e.target.value)}
+              className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            >
+              {days.map((day) => (
+                <option key={day} value={day}>
+                  {dayjs(day).format("MMM DD, YYYY")}
+                </option>
               ))}
-            </div>
-          ) : (
-            <div className="text-center py-8 text-gray-500">
-              <div className="text-4xl mb-2">📝</div>
-              <p>No activities planned for this day</p>
-            </div>
-          )}
-
-          {/* Add Activity Button */}
-          <button
-            onClick={() => setShowFormForDay(selectedDay)}
-            className="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-3 px-4 rounded-lg transition-colors duration-200 flex items-center justify-center space-x-2"
-          >
-            <span>+</span>
-            <span>Add Activity</span>
-          </button>
-
-          {/* Activity Form */}
-          {showFormForDay === selectedDay && (
-            <div className="mt-4 p-4 bg-gray-50 rounded-lg">
-              <AddActivityForm
-                itineraryId={itinerary.id}
-                date={selectedDay}
-                onActivityAdded={() => setShowFormForDay(null)}
-              />
-            </div>
-          )}
+            </select>
+            <button
+              onClick={() => setShowFormForDay(selectedDay)}
+              className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+            >
+              Add Activity
+            </button>
+          </div>
         </div>
-      </div>
 
-      {/* Quick Navigation */}
-      <div className="bg-white rounded-xl shadow-lg p-6">
-        <h3 className="text-lg font-semibold text-gray-800 mb-4">Quick Navigation</h3>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-          {days.map((day: string) => (
+        {/* Quick Day Navigation */}
+        <div className="flex space-x-2 overflow-x-auto pb-2">
+          {days.map((day) => (
             <button
               key={day}
               onClick={() => setSelectedDay(day)}
-              className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+              className={`px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors ${
                 selectedDay === day
                   ? "bg-blue-600 text-white"
                   : "bg-gray-100 text-gray-700 hover:bg-gray-200"
@@ -143,6 +139,49 @@ export default function AddActivitySection({
           ))}
         </div>
       </div>
+
+      {/* Activities for Selected Day */}
+      <div className="mb-6">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-lg font-semibold text-gray-800">
+            {dayjs(selectedDay).format("MMMM DD, YYYY")}
+          </h3>
+          <div className="text-lg font-semibold text-purple-600">
+            ₹{totalDayCost.toLocaleString()}
+          </div>
+        </div>
+
+        {currentActivities.length === 0 ? (
+          <div className="text-center py-8 text-gray-500">
+            No activities planned for this day
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {currentActivities.map((activity) => (
+              <div
+                key={activity.id}
+                className="flex items-center justify-between p-4 bg-gray-50 rounded-lg"
+              >
+                <div>
+                  <div className="font-medium text-gray-800">{activity.name}</div>
+                </div>
+                <div className="text-lg font-semibold text-purple-600">
+                  ₹{Number(activity.cost).toLocaleString()}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+            {/* Add Activity Form */}
+            {showFormForDay && (
+        <AddActivityForm
+          itineraryId={itinerary.id}
+          day={showFormForDay}
+          onActivityAdded={() => setShowFormForDay(null)}
+        />
+      )}
     </div>
   );
 }
